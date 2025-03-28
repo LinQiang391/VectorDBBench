@@ -173,6 +173,11 @@ class CaseConfigParamType(Enum):
     exbits = "exbits"
     number_of_regions = "number_of_regions"
 
+    # opengauss params
+    pq_m = "pq_m"
+    pq_ksub = "pq_ksub"
+    hnsw_earlystop_threshold = "hnsw_earlystop_threshold"
+
 
 class CustomizedCase(BaseModel):
     pass

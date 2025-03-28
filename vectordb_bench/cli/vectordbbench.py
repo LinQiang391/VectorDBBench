@@ -44,6 +44,7 @@ from ..backend.clients.vespa.cli import Vespa
 from ..backend.clients.weaviate_cloud.cli import Weaviate
 from ..backend.clients.zilliz_cloud.cli import ZillizAutoIndex
 from ..backend.clients.zvec.cli import Zvec
+from ..backend.clients.openGauss.cli import openGaussHNSW, openGaussHNSWPQ, openGaussIVFFlat
 from .batch_cli import BatchCli
 from .cli import cli
 
@@ -95,6 +96,9 @@ cli.add_command(Pinot)
 cli.add_command(PolarDBHNSWFlat)
 cli.add_command(PolarDBHNSWPQ)
 cli.add_command(PolarDBHNSWSQ)
+cli.add_command(openGaussHNSW)
+cli.add_command(openGaussHNSWPQ)
+cli.add_command(openGaussIVFFlat)
 
 
 if __name__ == "__main__":
