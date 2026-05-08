@@ -8,7 +8,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["vectordb_bench", "vectordb_bench.cli"]
+include = ["vectordb_bench*"]
 
 [project]
 name = "vectordb-bench"
@@ -81,6 +81,7 @@ zvec            = [ "zvec" ]
 endee           = [ "endee==0.1.10" ]
 lindorm         = [ "opensearch-py" ]
 pinot           = [ "requests" ]
+vikingdb        = [ "requests" ]
 
 [project.urls]
 Repository  = "https://github.com/zilliztech/VectorDBBench"

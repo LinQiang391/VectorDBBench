@@ -62,6 +62,7 @@ class DB(Enum):
     VectorChord = "VectorChord"
     PolarDB = "PolarDB"
     Pinot = "Pinot"
+    VikingDB = "VikingDB"
 
     @property
     def init_cls(self) -> type[VectorDB]:  # noqa: PLR0911, PLR0912, C901, PLR0915
@@ -262,6 +263,11 @@ class DB(Enum):
             from .pinot.pinot import Pinot
 
             return Pinot
+
+        if self == DB.VikingDB:
+            from .vikingdb.vikingdb import VikingDB
+
+            return VikingDB
 
         msg = f"Unknown DB: {self.name}"
         raise ValueError(msg)
@@ -466,6 +472,11 @@ class DB(Enum):
 
             return PinotConfig
 
+        if self == DB.VikingDB:
+            from .vikingdb.config import VikingDBConfig
+
+            return VikingDBConfig
+
         msg = f"Unknown DB: {self.name}"
         raise ValueError(msg)
 
@@ -650,6 +661,11 @@ class DB(Enum):
                 IndexType.IVFFlat: PinotIVFFlatConfig,
                 IndexType.IVFPQ: PinotIVFPQConfig,
             }.get(index_type, PinotHNSWConfig)
+
+        if self == DB.VikingDB:
+            from .vikingdb.config import VikingDBIndexConfig
+
+            return VikingDBIndexConfig
 
         # DB.Pinecone, DB.Redis
         return EmptyDBCaseConfig
