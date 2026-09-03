@@ -113,7 +113,7 @@ class openGauss(VectorDB):
         self._unfiltered_search = sql.Composed(
             [
                 sql.SQL("SELECT id FROM public.{} ORDER BY embedding").format(sql.Identifier(self.table_name)),
-                sql.SQL(self.case_config.search_param()["metric_fun_op"]),
+                sql.SQL(self._resolve_order_by_operator()),
                 sql.SQL(" %s::vector LIMIT %s::int"),
             ]
         )
@@ -125,6 +125,48 @@ class openGauss(VectorDB):
             self.conn.close()
             self.cursor = None
             self.conn = None
+
+    def _resolve_order_by_operator(self) -> str:
+        """Return the ORDER BY operator that lets the planner use the configured index.
+
+        For gv_graph the operator bound to the opclass differs between openGauss builds
+        (older builds bind cosine to `<+>`, newer ones to `<=>`), so it is read from the
+        catalog; every other index type uses the operator from the case config.
+        """
+        assert self.cursor is not None, "Cursor is not initialized"
+        configured_op = self.case_config.search_param()["metric_fun_op"]
+        index_param = self.case_config.index_param()
+        if index_param["index_type"] != IndexType.GV_GRAPH.value:
+            return configured_op
+
+        self.cursor.execute(
+            """
+            SELECT o.oprname
+            FROM pg_opclass oc
+            JOIN pg_am am ON am.oid = oc.opcmethod
+            JOIN pg_amop ao ON ao.amopfamily = oc.opcfamily
+            JOIN pg_operator o ON o.oid = ao.amopopr
+            WHERE am.amname = 'gv_graph' AND oc.opcname = %s AND ao.amoppurpose = 'o'
+            ORDER BY ao.amopstrategy
+            LIMIT 1
+            """,
+            (index_param["metric"],),
+        )
+        row = self.cursor.fetchone()
+        self.conn.rollback()
+        if row is None:
+            log.warning(
+                f"{self.name} gv_graph opclass {index_param['metric']} not found in pg_amop, "
+                f"falling back to configured operator {configured_op}"
+            )
+            return configured_op
+        catalog_op = row[0]
+        if catalog_op != configured_op:
+            log.info(
+                f"{self.name} gv_graph {index_param['metric']} is bound to {catalog_op} on this server "
+                f"(config says {configured_op}); using {catalog_op} so the index is used"
+            )
+        return catalog_op
 
     def _drop_table(self):
         assert self.conn is not None, "Connection is not initialized"

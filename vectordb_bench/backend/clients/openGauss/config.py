@@ -248,7 +248,9 @@ class openGaussGVGraphConfig(openGaussIndexConfig):
     Constraints of the current openGauss implementation:
     - The table and the index must use `storage_type=ustore`.
     - Only L2 and COSINE metrics are supported.
-    - COSINE distance uses the `<+>` operator (not `<=>` as pgvector-style HNSW/IVFFlat do).
+    - The ORDER BY operator bound to the cosine opclass differs between builds
+      (`<+>` on older builds, `<=>` on newer ones). `parse_metric_fun_op` returns the
+      semantic default; the client reads the real binding from `pg_amop` at runtime.
     - Search width is controlled by the `gv_graph_nprobes` GUC; the planner needs
       `enable_indexscan_optimization=on` to pick the graph index.
     """
@@ -278,7 +280,7 @@ class openGaussGVGraphConfig(openGaussIndexConfig):
         if self.metric_type == MetricType.L2:
             return "<->"
         if self.metric_type in (MetricType.COSINE, None):
-            return "<+>"
+            return "<=>"
         raise self._unsupported_metric()
 
     def index_param(self) -> openGaussIndexParam:
