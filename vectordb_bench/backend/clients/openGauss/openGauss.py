@@ -97,6 +97,12 @@ class openGauss(VectorDB):
 
         self.conn, self.cursor = self._create_connection(**self.db_config)
 
+        # openGauss's cost model prefers a sequential scan for ivfflat-based indexes on
+        # ORDER BY ... LIMIT queries, which would silently benchmark a brute-force scan
+        # instead of the index. Disable it so the configured index is actually measured.
+        self.cursor.execute(sql.SQL("SET enable_seqscan = off;"))
+        self.conn.commit()
+
         # index configuration may have commands defined that we should set during each client session
         session_options: Sequence[dict[str, Any]] = self.case_config.session_param()["session_options"]
 
@@ -223,6 +229,20 @@ class openGauss(VectorDB):
         results = self.cursor.execute(sql.SQL("SHOW maintenance_work_mem;")).fetchall()
         log.info(f"{self.name} parallel index creation parameters: {results}")
 
+    @staticmethod
+    def _access_method(index_type: str) -> str:
+        """Map a logical index type to the openGauss access method that implements it.
+
+        PQ and RaBitQ variants are the base access method plus an `enable_*` option.
+        """
+        return {
+            IndexType.HNSWPQ.value: "hnsw",
+            IndexType.HNSWRBQ.value: "hnsw",
+            IndexType.IVFPQ_OG.value: "ivfflat",
+            IndexType.IVFRBQ.value: "ivfflat",
+            IndexType.GV_GRAPH.value: "gv_graph",
+        }.get(index_type, index_type)
+
     def _create_index(self):
         assert self.conn is not None, "Connection is not initialized"
         assert self.cursor is not None, "Cursor is not initialized"
@@ -239,9 +259,8 @@ class openGauss(VectorDB):
                         val=sql.Identifier(str(option["val"])),
                     )
                 )
-        index_type = index_param["index_type"]
-        if index_param["index_type"] == "HNSWPQ":
-            index_type = "hnsw"
+        index_type = self._access_method(index_param["index_type"])
+        if index_param["index_type"] == IndexType.HNSWPQ.value:
             options.append(
                 sql.SQL("{option_name} = {val}").format(
                     option_name=sql.Identifier("enable_pq"),
@@ -250,7 +269,6 @@ class openGauss(VectorDB):
             )
         if index_param["index_type"] == IndexType.GV_GRAPH.value:
             # gv_graph lives in the gv_index extension; creating it is idempotent.
-            index_type = "gv_graph"
             self.cursor.execute(sql.SQL("CREATE EXTENSION IF NOT EXISTS gv_index;"))
             self.conn.commit()
         with_clause = sql.SQL("WITH ({});").format(sql.SQL(", ").join(options)) if any(options) else sql.Composed(())
@@ -277,9 +295,18 @@ class openGauss(VectorDB):
         try:
             log.info(f"{self.name} client create table : {self.table_name}")
 
-            # create table; gv_graph requires a ustore table
-            if self.case_config.index_param()["index_type"] == IndexType.GV_GRAPH.value:
-                table_storage = sql.SQL(" WITH (storage_type=ustore)")
+            # gv_graph requires the table to use the same storage engine as the index
+            index_param = self.case_config.index_param()
+            if index_param["index_type"] == IndexType.GV_GRAPH.value:
+                storage_type = next(
+                    (
+                        option["val"]
+                        for option in index_param["index_creation_with_options"]
+                        if option["option_name"] == "storage_type"
+                    ),
+                    "astore",
+                )
+                table_storage = sql.SQL(" WITH (storage_type={})").format(sql.SQL(storage_type))
             else:
                 table_storage = sql.SQL("")
             self.cursor.execute(

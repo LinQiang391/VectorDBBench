@@ -666,8 +666,11 @@ CaseConfigParamInput_IndexType_openGauss = CaseConfigInput(
     inputConfig={
         "options": [
             IndexType.HNSW.value,
-            IndexType.IVFFlat.value,
             IndexType.HNSWPQ.value,
+            IndexType.HNSWRBQ.value,
+            IndexType.IVFFlat.value,
+            IndexType.IVFPQ_OG.value,
+            IndexType.IVFRBQ.value,
             IndexType.GV_GRAPH.value,
         ],
     },
@@ -1051,8 +1054,7 @@ CaseConfigParamInput_EFConstruction_openGauss = CaseConfigInput(
         "max": 1024,
         "value": 256,
     },
-    isDisplayed=lambda config: config[CaseConfigParamType.IndexType]
-    == IndexType.HNSW.value,
+    isDisplayed=lambda config: config[CaseConfigParamType.IndexType] == IndexType.HNSW.value,
 )
 
 CaseConfigParamInput_EFConstruction_openGaussPQ = CaseConfigInput(
@@ -1063,8 +1065,7 @@ CaseConfigParamInput_EFConstruction_openGaussPQ = CaseConfigInput(
         "max": 1024,
         "value": 256,
     },
-    isDisplayed=lambda config: config[CaseConfigParamType.IndexType]
-    == IndexType.HNSWPQ.value,
+    isDisplayed=lambda config: config[CaseConfigParamType.IndexType] == IndexType.HNSWPQ.value,
 )
 
 CaseConfigParamInput_M_openGaussPQ = CaseConfigInput(
@@ -1075,8 +1076,7 @@ CaseConfigParamInput_M_openGaussPQ = CaseConfigInput(
         "max": 64,
         "value": 16,
     },
-    isDisplayed=lambda config: config[CaseConfigParamType.IndexType]
-    == IndexType.HNSWPQ.value,
+    isDisplayed=lambda config: config[CaseConfigParamType.IndexType] == IndexType.HNSWPQ.value,
 )
 
 CaseConfigParamInput_HNSWEarlystopThreshold_openGaussPQ = CaseConfigInput(
@@ -1087,8 +1087,7 @@ CaseConfigParamInput_HNSWEarlystopThreshold_openGaussPQ = CaseConfigInput(
         "max": 2147483647,
         "value": 2147483647,
     },
-    isDisplayed=lambda config: config[CaseConfigParamType.IndexType]
-    == IndexType.HNSWPQ.value,
+    isDisplayed=lambda config: config[CaseConfigParamType.IndexType] == IndexType.HNSWPQ.value,
 )
 
 CaseConfigParamInput_M_ES = CaseConfigInput(
@@ -1459,8 +1458,7 @@ CaseConfigParamInput_EFSearch_openGauss = CaseConfigInput(
         "max": 2048,
         "value": 256,
     },
-    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None)
-    == IndexType.HNSW.value,
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.HNSW.value,
 )
 
 CaseConfigParamInput_EFSearch_openGaussPQ = CaseConfigInput(
@@ -1471,8 +1469,7 @@ CaseConfigParamInput_EFSearch_openGaussPQ = CaseConfigInput(
         "max": 2048,
         "value": 256,
     },
-    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None)
-    == IndexType.HNSWPQ.value,
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.HNSWPQ.value,
 )
 
 CaseConfigParamInput_PQM_openGaussPQ = CaseConfigInput(
@@ -1483,8 +1480,7 @@ CaseConfigParamInput_PQM_openGaussPQ = CaseConfigInput(
         "max": 65535,
         "value": 8,
     },
-    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None)
-    == IndexType.HNSWPQ.value,
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.HNSWPQ.value,
 )
 
 CaseConfigParamInput_PQKSUB_openGaussPQ = CaseConfigInput(
@@ -1495,8 +1491,7 @@ CaseConfigParamInput_PQKSUB_openGaussPQ = CaseConfigInput(
         "max": 256,
         "value": 256,
     },
-    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None)
-    == IndexType.HNSWPQ.value,
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.HNSWPQ.value,
 )
 
 CaseConfigParamInput_GraphDegree_openGaussGV = CaseConfigInput(
@@ -1540,6 +1535,22 @@ CaseConfigParamInput_QuantizationType_openGaussGV = CaseConfigInput(
     isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.GV_GRAPH.value,
 )
 
+CaseConfigParamInput_StorageType_openGaussGV = CaseConfigInput(
+    label=CaseConfigParamType.storage_type,
+    inputType=InputType.Option,
+    inputConfig={"options": ["astore", "ustore"]},
+    inputHelp="astore on the GV/NPU build, ustore on the 0707/0728 builds",
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.GV_GRAPH.value,
+)
+
+CaseConfigParamInput_PruneAlg_openGaussGV = CaseConfigInput(
+    label=CaseConfigParamType.prune_alg,
+    inputType=InputType.Option,
+    inputConfig={"options": ["vamana", "npu_knn"]},
+    inputHelp="vamana is the CPU builder; npu_knn requires an Ascend NPU",
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.GV_GRAPH.value,
+)
+
 CaseConfigParamInput_BuildWithQuantizedVector_openGaussGV = CaseConfigInput(
     label=CaseConfigParamType.build_with_quantized_vector,
     inputType=InputType.Bool,
@@ -1557,6 +1568,136 @@ CaseConfigParamInput_NProbes_openGaussGV = CaseConfigInput(
     },
     inputHelp="Search width; sets session GUC gv_graph_nprobes",
     isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.GV_GRAPH.value,
+)
+
+CaseConfigParamInput_NeighborEmbedded_openGaussGV = CaseConfigInput(
+    label=CaseConfigParamType.enable_neighbor_embedded,
+    inputType=InputType.Bool,
+    inputConfig={"value": False},
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.GV_GRAPH.value,
+)
+
+CaseConfigParamInput_VectorCopy_openGaussGV = CaseConfigInput(
+    label=CaseConfigParamType.enable_vector_copy,
+    inputType=InputType.Bool,
+    inputConfig={"value": False},
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.GV_GRAPH.value,
+)
+
+_OPENGAUSS_RBQ_INDEXES = (IndexType.HNSWRBQ.value, IndexType.IVFRBQ.value)
+
+CaseConfigParamInput_M_openGaussRBQ = CaseConfigInput(
+    label=CaseConfigParamType.m,
+    inputType=InputType.Number,
+    inputConfig={"min": 4, "max": 64, "value": 16},
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.HNSWRBQ.value,
+)
+
+CaseConfigParamInput_EFConstruction_openGaussRBQ = CaseConfigInput(
+    label=CaseConfigParamType.ef_construction,
+    inputType=InputType.Number,
+    inputConfig={"min": 8, "max": 1024, "value": 200},
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.HNSWRBQ.value,
+)
+
+CaseConfigParamInput_EFSearch_openGaussRBQ = CaseConfigInput(
+    label=CaseConfigParamType.ef_search,
+    inputType=InputType.Number,
+    inputConfig={"min": 1, "max": 2048, "value": 200},
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.HNSWRBQ.value,
+)
+
+CaseConfigParamInput_RefineType_openGaussRBQ = CaseConfigInput(
+    label=CaseConfigParamType.rabitq_refine_type,
+    inputType=InputType.Option,
+    inputConfig={"options": ["sq8", "FP32", "FP16"]},
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) in _OPENGAUSS_RBQ_INDEXES,
+)
+
+CaseConfigParamInput_FHT_openGaussRBQ = CaseConfigInput(
+    label=CaseConfigParamType.rabitq_fht,
+    inputType=InputType.Option,
+    inputConfig={"options": ["off", "on"]},
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) in _OPENGAUSS_RBQ_INDEXES,
+)
+
+CaseConfigParamInput_QueryBits_openGaussRBQ = CaseConfigInput(
+    label=CaseConfigParamType.rbq_query_bits,
+    inputType=InputType.Number,
+    inputConfig={"min": 1, "max": 32, "value": 8},
+    inputHelp="Query GUC rbq_query_bits",
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) in _OPENGAUSS_RBQ_INDEXES,
+)
+
+CaseConfigParamInput_RefineK_openGaussRBQ = CaseConfigInput(
+    label=CaseConfigParamType.rbq_refinek,
+    inputType=InputType.Float,
+    inputConfig={"min": 0.0, "max": 1000.0, "value": 60.0},
+    inputHelp="Query GUC rbq_refinek",
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) in _OPENGAUSS_RBQ_INDEXES,
+)
+
+CaseConfigParamInput_SampleRows_openGaussRBQ = CaseConfigInput(
+    label=CaseConfigParamType.rbq_sample_rows,
+    inputType=InputType.Number,
+    inputConfig={"min": 1, "max": 1000000, "value": 1000},
+    inputHelp="Query GUC rbq_sample_rows",
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) in _OPENGAUSS_RBQ_INDEXES,
+)
+
+_OPENGAUSS_IVF_QUANTIZED = (IndexType.IVFPQ_OG.value, IndexType.IVFRBQ.value)
+
+CaseConfigParamInput_Lists_openGaussIVFQ = CaseConfigInput(
+    label=CaseConfigParamType.lists,
+    inputType=InputType.Number,
+    inputConfig={"min": 1, "max": 32768, "value": 1000},
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) in _OPENGAUSS_IVF_QUANTIZED,
+)
+
+CaseConfigParamInput_Probes_openGaussIVFQ = CaseConfigInput(
+    label=CaseConfigParamType.probes,
+    inputType=InputType.Number,
+    inputConfig={"min": 1, "max": 32768, "value": 100},
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) in _OPENGAUSS_IVF_QUANTIZED,
+)
+
+CaseConfigParamInput_PQM_openGaussIVFPQ = CaseConfigInput(
+    label=CaseConfigParamType.pq_m,
+    inputType=InputType.Number,
+    inputConfig={"min": 1, "max": 65535, "value": 8},
+    inputHelp="pq_m must divide the vector dimension",
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.IVFPQ_OG.value,
+)
+
+CaseConfigParamInput_PQKSUB_openGaussIVFPQ = CaseConfigInput(
+    label=CaseConfigParamType.pq_ksub,
+    inputType=InputType.Number,
+    inputConfig={"min": 1, "max": 256, "value": 256},
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.IVFPQ_OG.value,
+)
+
+CaseConfigParamInput_ByResidual_openGaussIVFPQ = CaseConfigInput(
+    label=CaseConfigParamType.by_residual,
+    inputType=InputType.Option,
+    inputConfig={"options": ["off", "on"]},
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.IVFPQ_OG.value,
+)
+
+CaseConfigParamInput_KReorder_openGaussIVFPQ = CaseConfigInput(
+    label=CaseConfigParamType.ivfpq_kreorder,
+    inputType=InputType.Number,
+    inputConfig={"min": 0, "max": 100000, "value": 0},
+    inputHelp="Query GUC ivfpq_kreorder",
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.IVFPQ_OG.value,
+)
+
+CaseConfigParamInput_EarlystopThreshold_openGaussHNSW = CaseConfigInput(
+    label=CaseConfigParamType.hnsw_earlystop_threshold,
+    inputType=InputType.Number,
+    inputConfig={"min": 160, "max": 2147483647, "value": 2147483647},
+    inputHelp="Query GUC hnsw_earlystop_threshold",
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None)
+    in (IndexType.HNSW.value, IndexType.HNSWRBQ.value),
 )
 
 CaseConfigParamInput_QuantizationType_PgVectoRS = CaseConfigInput(
@@ -2457,8 +2598,20 @@ OpenGaussLoadingConfig = [
     CaseConfigParamInput_NumParallels_openGaussGV,
     CaseConfigParamInput_QuantizationType_openGaussGV,
     CaseConfigParamInput_BuildWithQuantizedVector_openGaussGV,
-    #CaseConfigParamInput_maintenance_work_mem_openGauss,
-    #CaseConfigParamInput_max_parallel_workers_openGauss,
+    CaseConfigParamInput_StorageType_openGaussGV,
+    CaseConfigParamInput_PruneAlg_openGaussGV,
+    CaseConfigParamInput_NeighborEmbedded_openGaussGV,
+    CaseConfigParamInput_VectorCopy_openGaussGV,
+    CaseConfigParamInput_M_openGaussRBQ,
+    CaseConfigParamInput_EFConstruction_openGaussRBQ,
+    CaseConfigParamInput_RefineType_openGaussRBQ,
+    CaseConfigParamInput_FHT_openGaussRBQ,
+    CaseConfigParamInput_Lists_openGaussIVFQ,
+    CaseConfigParamInput_PQM_openGaussIVFPQ,
+    CaseConfigParamInput_PQKSUB_openGaussIVFPQ,
+    CaseConfigParamInput_ByResidual_openGaussIVFPQ,
+    # CaseConfigParamInput_maintenance_work_mem_openGauss,
+    # CaseConfigParamInput_max_parallel_workers_openGauss,
 ]
 OpenGaussPerformanceConfig = [
     CaseConfigParamInput_IndexType_openGauss,
@@ -2477,9 +2630,28 @@ OpenGaussPerformanceConfig = [
     CaseConfigParamInput_NumParallels_openGaussGV,
     CaseConfigParamInput_QuantizationType_openGaussGV,
     CaseConfigParamInput_BuildWithQuantizedVector_openGaussGV,
+    CaseConfigParamInput_NeighborEmbedded_openGaussGV,
+    CaseConfigParamInput_VectorCopy_openGaussGV,
+    CaseConfigParamInput_StorageType_openGaussGV,
+    CaseConfigParamInput_PruneAlg_openGaussGV,
     CaseConfigParamInput_NProbes_openGaussGV,
-    #CaseConfigParamInput_maintenance_work_mem_PgVector,
-    #CaseConfigParamInput_max_parallel_workers_PgVector,
+    CaseConfigParamInput_M_openGaussRBQ,
+    CaseConfigParamInput_EFConstruction_openGaussRBQ,
+    CaseConfigParamInput_EFSearch_openGaussRBQ,
+    CaseConfigParamInput_RefineType_openGaussRBQ,
+    CaseConfigParamInput_FHT_openGaussRBQ,
+    CaseConfigParamInput_QueryBits_openGaussRBQ,
+    CaseConfigParamInput_RefineK_openGaussRBQ,
+    CaseConfigParamInput_SampleRows_openGaussRBQ,
+    CaseConfigParamInput_Lists_openGaussIVFQ,
+    CaseConfigParamInput_Probes_openGaussIVFQ,
+    CaseConfigParamInput_PQM_openGaussIVFPQ,
+    CaseConfigParamInput_PQKSUB_openGaussIVFPQ,
+    CaseConfigParamInput_ByResidual_openGaussIVFPQ,
+    CaseConfigParamInput_KReorder_openGaussIVFPQ,
+    CaseConfigParamInput_EarlystopThreshold_openGaussHNSW,
+    # CaseConfigParamInput_maintenance_work_mem_PgVector,
+    # CaseConfigParamInput_max_parallel_workers_PgVector,
 ]
 PgVectoRSLoadingConfig = [
     CaseConfigParamInput_IndexType_PgVectoRS,

@@ -181,6 +181,18 @@ class CaseConfigParamType(Enum):
     num_parallels = "num_parallels"
     gv_graph_nprobes = "gv_graph_nprobes"
     build_with_quantized_vector = "build_with_quantized_vector"
+    storage_type = "storage_type"
+    prune_alg = "prune_alg"
+    enable_neighbor_embedded = "enable_neighbor_embedded"
+    enable_vector_copy = "enable_vector_copy"
+    # opengauss rabitq / ivfpq params
+    rabitq_refine_type = "rabitq_refine_type"
+    rabitq_fht = "rabitq_fht"
+    rbq_query_bits = "rbq_query_bits"
+    rbq_refinek = "rbq_refinek"
+    rbq_sample_rows = "rbq_sample_rows"
+    by_residual = "by_residual"
+    ivfpq_kreorder = "ivfpq_kreorder"
 
 
 class CustomizedCase(BaseModel):

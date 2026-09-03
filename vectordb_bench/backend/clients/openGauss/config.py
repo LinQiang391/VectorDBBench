@@ -162,6 +162,96 @@ class openGaussIVFFlatConfig(openGaussIndexConfig):
         return {"session_options": self._optionally_build_set_options(session_parameters)}
 
 
+class openGaussIVFPQConfig(openGaussIndexConfig):
+    """IVFFlat with product quantization (`enable_pq=on`).
+
+    `pq_m` must divide the vector dimension, otherwise the server rejects the index
+    with "dimensions must be divisible by pq_m".
+    """
+
+    lists: int | None = 1000
+    probes: int | None = 100
+    pq_m: int | None = 8
+    pq_ksub: int | None = 256
+    by_residual: str | None = "off"
+    ivfpq_kreorder: int | None = None
+    index: IndexType = IndexType.IVFPQ_OG
+    maintenance_work_mem: str | None = None
+    max_parallel_workers: int | None = None
+
+    def index_param(self) -> openGaussIndexParam:
+        index_parameters = {
+            "lists": self.lists,
+            "enable_pq": "on",
+            "pq_m": self.pq_m,
+            "pq_ksub": self.pq_ksub,
+            "by_residual": self.by_residual,
+        }
+        return {
+            "metric": self.parse_metric(),
+            "index_type": self.index.value,
+            "index_creation_with_options": self._optionally_build_with_options(index_parameters),
+            "maintenance_work_mem": self.maintenance_work_mem,
+            "max_parallel_workers": self.max_parallel_workers,
+        }
+
+    def search_param(self) -> openGaussSearchParam:
+        return {
+            "metric_fun_op": self.parse_metric_fun_op(),
+        }
+
+    def session_param(self) -> openGaussSessionCommands:
+        session_parameters = {
+            "ivfflat_probes": self.probes,
+            "ivfpq_kreorder": self.ivfpq_kreorder,
+        }
+        return {"session_options": self._optionally_build_set_options(session_parameters)}
+
+
+class openGaussIVFRBQConfig(openGaussIndexConfig):
+    """IVFFlat with RaBitQ quantization (`enable_rabitq=on`)."""
+
+    lists: int | None = 1000
+    probes: int | None = 100
+    rabitq_refine_type: str | None = "sq8"
+    rabitq_fht: str | None = "off"
+    rbq_query_bits: int | None = None
+    rbq_refinek: float | None = None
+    rbq_sample_rows: int | None = None
+    index: IndexType = IndexType.IVFRBQ
+    maintenance_work_mem: str | None = None
+    max_parallel_workers: int | None = None
+
+    def index_param(self) -> openGaussIndexParam:
+        index_parameters = {
+            "lists": self.lists,
+            "enable_rabitq": "on",
+            "rabitq_refine_type": self.rabitq_refine_type,
+            "rabitq_fht": self.rabitq_fht,
+        }
+        return {
+            "metric": self.parse_metric(),
+            "index_type": self.index.value,
+            "index_creation_with_options": self._optionally_build_with_options(index_parameters),
+            "maintenance_work_mem": self.maintenance_work_mem,
+            "max_parallel_workers": self.max_parallel_workers,
+        }
+
+    def search_param(self) -> openGaussSearchParam:
+        return {
+            "metric_fun_op": self.parse_metric_fun_op(),
+        }
+
+    def session_param(self) -> openGaussSessionCommands:
+        session_parameters = {
+            "ivfflat_probes": self.probes,
+            "rbq_query_bits": self.rbq_query_bits,
+            "rbq_refinek": self.rbq_refinek,
+            "rbq_sample_rows": self.rbq_sample_rows,
+        }
+        return {"session_options": self._optionally_build_set_options(session_parameters)}
+
+
 class openGaussHNSWConfig(openGaussIndexConfig):
     """
     An HNSW index creates a multilayer graph. It has better query performance than IVFFlat (in terms of
@@ -172,6 +262,10 @@ class openGaussHNSWConfig(openGaussIndexConfig):
     m: int | None  # DETAIL:  Valid values are between "2" and "100".
     ef_construction: int | None  # ef_construction must be greater than or equal to 2 * m
     ef_search: int | None
+    hnsw_earlystop_threshold: int | None = None
+    hnsw_iterative_scan: str | None = None
+    hnsw_max_scan_tuples: int | None = None
+    hnsw_use_mmap: str | None = None
     index: IndexType = IndexType.ES_HNSW
     maintenance_work_mem: str | None = None
     max_parallel_workers: int | None = None
@@ -192,7 +286,13 @@ class openGaussHNSWConfig(openGaussIndexConfig):
         }
 
     def session_param(self) -> openGaussSessionCommands:
-        session_parameters = {"hnsw_ef_search": self.ef_search}
+        session_parameters = {
+            "hnsw_ef_search": self.ef_search,
+            "hnsw_earlystop_threshold": self.hnsw_earlystop_threshold,
+            "hnsw_iterative_scan": self.hnsw_iterative_scan,
+            "hnsw_max_scan_tuples": self.hnsw_max_scan_tuples,
+            "hnsw_use_mmap": self.hnsw_use_mmap,
+        }
         return {"session_options": self._optionally_build_set_options(session_parameters)}
 
 
@@ -205,10 +305,10 @@ class openGaussHNSWPQConfig(openGaussIndexConfig):
 
     m: int | None  # DETAIL:  Valid values are between "2" and "100".
     ef_construction: int | None  # ef_construction must be greater than or equal to 2 * m
-    pq_m: int | None
-    pq_ksub: int | None
-    ef_search: int | None
-    hnsw_earlystop_threshold: int | None
+    pq_m: int | None = 8
+    pq_ksub: int | None = 256
+    ef_search: int | None = 200
+    hnsw_earlystop_threshold: int | None = None
     index: IndexType = IndexType.HNSWPQ
     maintenance_work_mem: str | None = None
     max_parallel_workers: int | None = None
@@ -241,14 +341,70 @@ class openGaussHNSWPQConfig(openGaussIndexConfig):
         return {"session_options": self._optionally_build_set_options(session_parameters)}
 
 
+class openGaussHNSWRBQConfig(openGaussIndexConfig):
+    """HNSW with RaBitQ quantization (`enable_rabitq=on`).
+
+    Vectors are stored as compact bit codes and re-ranked; `rabitq_refine_type` selects
+    the refinement precision and `rbq_*` GUCs control query-time refinement.
+    """
+
+    m: int | None = 16
+    ef_construction: int | None = 200
+    ef_search: int | None = 200
+    rabitq_refine_type: str | None = "sq8"
+    rabitq_fht: str | None = "off"
+    rbq_query_bits: int | None = None
+    rbq_refinek: float | None = None
+    rbq_sample_rows: int | None = None
+    hnsw_earlystop_threshold: int | None = None
+    index: IndexType = IndexType.HNSWRBQ
+    maintenance_work_mem: str | None = None
+    max_parallel_workers: int | None = None
+
+    def index_param(self) -> openGaussIndexParam:
+        index_parameters = {
+            "m": self.m,
+            "ef_construction": self.ef_construction,
+            "enable_rabitq": "on",
+            "rabitq_refine_type": self.rabitq_refine_type,
+            "rabitq_fht": self.rabitq_fht,
+        }
+        return {
+            "metric": self.parse_metric(),
+            "index_type": self.index.value,
+            "index_creation_with_options": self._optionally_build_with_options(index_parameters),
+            "maintenance_work_mem": self.maintenance_work_mem,
+            "max_parallel_workers": self.max_parallel_workers,
+        }
+
+    def search_param(self) -> openGaussSearchParam:
+        return {
+            "metric_fun_op": self.parse_metric_fun_op(),
+        }
+
+    def session_param(self) -> openGaussSessionCommands:
+        session_parameters = {
+            "hnsw_ef_search": self.ef_search,
+            "hnsw_earlystop_threshold": self.hnsw_earlystop_threshold,
+            "rbq_query_bits": self.rbq_query_bits,
+            "rbq_refinek": self.rbq_refinek,
+            "rbq_sample_rows": self.rbq_sample_rows,
+        }
+        return {"session_options": self._optionally_build_set_options(session_parameters)}
+
+
 class openGaussGVGraphConfig(openGaussIndexConfig):
     """
     GV-Graph is openGauss's native graph vector index provided by the `gv_index` extension.
 
-    Constraints of the current openGauss implementation:
-    - The table and the index must use `storage_type=ustore`.
+    Constraints differ between openGauss builds, so the storage engine and the prune
+    algorithm are configurable:
+    - `storage_type`: `ustore` on the 0707/0728 builds, `astore` on the GV/NPU build.
+      The table is created with the same storage engine as the index.
+    - `prune_alg`: `vamana` is the CPU graph builder; `npu_knn` requires an Ascend NPU
+      and hangs on CPU-only hosts. Leave it unset to use the server default.
     - Only L2 and COSINE metrics are supported.
-    - The ORDER BY operator bound to the cosine opclass differs between builds
+    - The ORDER BY operator bound to the cosine opclass also differs between builds
       (`<+>` on older builds, `<=>` on newer ones). `parse_metric_fun_op` returns the
       semantic default; the client reads the real binding from `pg_amop` at runtime.
     - Search width is controlled by the `gv_graph_nprobes` GUC; the planner needs
@@ -260,6 +416,10 @@ class openGaussGVGraphConfig(openGaussIndexConfig):
     num_parallels: int | None = 32
     quantization_type: str | None = "lvq"
     build_with_quantized_vector: bool = False
+    enable_neighbor_embedded: bool = False
+    enable_vector_copy: bool = False
+    storage_type: str = "astore"
+    prune_alg: str | None = "vamana"
     gv_graph_nprobes: int | None = 128
     index: IndexType = IndexType.GV_GRAPH
     maintenance_work_mem: str | None = None
@@ -285,11 +445,14 @@ class openGaussGVGraphConfig(openGaussIndexConfig):
 
     def index_param(self) -> openGaussIndexParam:
         index_parameters = {
-            "storage_type": "ustore",
+            "storage_type": self.storage_type,
+            "prune_alg": self.prune_alg,
             "quantization_type": self.quantization_type,
             "subgraph_count": self.subgraph_count,
             "num_parallels": self.num_parallels,
             "graph_degree": self.graph_degree,
+            "enable_neighbor_embedded": "on" if self.enable_neighbor_embedded else "off",
+            "enable_vector_copy": "on" if self.enable_vector_copy else "off",
             "build_with_quantized_vector": "on" if self.build_with_quantized_vector else "off",
         }
         return {
@@ -316,7 +479,10 @@ class openGaussGVGraphConfig(openGaussIndexConfig):
 _opengauss_case_config = {
     IndexType.HNSW: openGaussHNSWConfig,
     IndexType.HNSWPQ: openGaussHNSWPQConfig,
+    IndexType.HNSWRBQ: openGaussHNSWRBQConfig,
     IndexType.ES_HNSW: openGaussHNSWConfig,
     IndexType.IVFFlat: openGaussIVFFlatConfig,
+    IndexType.IVFPQ_OG: openGaussIVFPQConfig,
+    IndexType.IVFRBQ: openGaussIVFRBQConfig,
     IndexType.GV_GRAPH: openGaussGVGraphConfig,
 }

@@ -19,7 +19,15 @@ from ..backend.clients.mariadb.cli import MariaDBHNSW
 from ..backend.clients.memorydb.cli import MemoryDB
 from ..backend.clients.milvus.cli import MilvusAutoIndex
 from ..backend.clients.oceanbase.cli import OceanBaseHNSW, OceanBaseIVF
-from ..backend.clients.openGauss.cli import openGaussGVGraph, openGaussHNSW, openGaussHNSWPQ, openGaussIVFFlat
+from ..backend.clients.openGauss.cli import (
+    openGaussGVGraph,
+    openGaussHNSW,
+    openGaussHNSWPQ,
+    openGaussHNSWRBQ,
+    openGaussIVFFlat,
+    openGaussIVFPQ,
+    openGaussIVFRBQ,
+)
 from ..backend.clients.oss_opensearch.cli import OSSOpenSearch
 from ..backend.clients.pgdiskann.cli import PgDiskAnn
 from ..backend.clients.pgvecto_rs.cli import PgVectoRSHNSW, PgVectoRSIVFFlat
@@ -98,7 +106,10 @@ cli.add_command(PolarDBHNSWPQ)
 cli.add_command(PolarDBHNSWSQ)
 cli.add_command(openGaussHNSW)
 cli.add_command(openGaussHNSWPQ)
+cli.add_command(openGaussHNSWRBQ)
 cli.add_command(openGaussIVFFlat)
+cli.add_command(openGaussIVFPQ)
+cli.add_command(openGaussIVFRBQ)
 cli.add_command(openGaussGVGraph)
 
 
