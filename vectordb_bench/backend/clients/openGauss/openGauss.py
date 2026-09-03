@@ -2,15 +2,16 @@
 
 import logging
 import pprint
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
-from typing import Any, Generator, Optional, Tuple, Sequence
+from typing import Any
 
 import numpy as np
 import psycopg
 from pgvector.psycopg import register_vector
 from psycopg import Connection, Cursor, sql
 
-from ..api import VectorDB
+from ..api import IndexType, VectorDB
 from .config import openGaussConfigDict, openGaussIndexConfig
 
 log = logging.getLogger(__name__)
@@ -57,9 +58,8 @@ class openGauss(VectorDB):
         ):
             err = f"{self.name} config must create an index using create_index_before_load or create_index_after_load"
             log.error(err)
-            raise RuntimeError(
-                f"{err}\n{pprint.pformat(self.db_config)}\n{pprint.pformat(self.case_config)}"
-            )
+            msg = f"{err}\n{pprint.pformat(self.db_config)}\n{pprint.pformat(self.case_config)}"
+            raise RuntimeError(msg)
 
         log.info(f"drop_old: {drop_old}")
         if drop_old:
@@ -75,7 +75,7 @@ class openGauss(VectorDB):
         self.conn = None
 
     @staticmethod
-    def _create_connection(**kwargs) -> Tuple[Connection, Cursor]:
+    def _create_connection(**kwargs) -> tuple[Connection, Cursor]:
         conn = psycopg.connect(**kwargs)
         register_vector(conn)
         conn.autocommit = False
@@ -103,8 +103,8 @@ class openGauss(VectorDB):
         if len(session_options) > 0:
             for setting in session_options:
                 command = sql.SQL("SET {setting_name} " + "= {val};").format(
-                    setting_name=sql.Identifier(setting['parameter']['setting_name']),
-                    val=sql.Identifier(str(setting['parameter']['val'])),
+                    setting_name=sql.Identifier(setting["parameter"]["setting_name"]),
+                    val=sql.Identifier(str(setting["parameter"]["val"])),
                 )
                 log.debug(command.as_string(self.cursor))
                 self.cursor.execute(command)
@@ -112,9 +112,7 @@ class openGauss(VectorDB):
 
         self._unfiltered_search = sql.Composed(
             [
-                sql.SQL("SELECT id FROM public.{} ORDER BY embedding").format(
-                    sql.Identifier(self.table_name)
-                ),
+                sql.SQL("SELECT id FROM public.{} ORDER BY embedding").format(sql.Identifier(self.table_name)),
                 sql.SQL(self.case_config.search_param()["metric_fun_op"]),
                 sql.SQL(" %s::vector LIMIT %s::int"),
             ]
@@ -134,9 +132,7 @@ class openGauss(VectorDB):
         log.info(f"{self.name} client drop table : {self.table_name}")
 
         self.cursor.execute(
-            sql.SQL("DROP TABLE IF EXISTS public.{table_name}").format(
-                table_name=sql.Identifier(self.table_name)
-            )
+            sql.SQL("DROP TABLE IF EXISTS public.{table_name}").format(table_name=sql.Identifier(self.table_name))
         )
         self.conn.commit()
 
@@ -171,11 +167,7 @@ class openGauss(VectorDB):
         index_param = self.case_config.index_param()
 
         if index_param["maintenance_work_mem"] is not None:
-            self.cursor.execute(
-                sql.SQL("SET maintenance_work_mem TO {};").format(
-                    index_param["maintenance_work_mem"]
-                )
-            )
+            self.cursor.execute(sql.SQL("SET maintenance_work_mem TO {};").format(index_param["maintenance_work_mem"]))
             self.cursor.execute(
                 sql.SQL("ALTER USER {} SET maintenance_work_mem TO {};").format(
                     sql.Identifier(self.db_config["user"]),
@@ -184,49 +176,8 @@ class openGauss(VectorDB):
             )
             self.conn.commit()
 
-        # if index_param["max_parallel_workers"] is not None:
-        #     self.cursor.execute(
-        #         sql.SQL("SET max_parallel_maintenance_workers TO '{}';").format(
-        #             index_param["max_parallel_workers"]
-        #         )
-        #     )
-        #     self.cursor.execute(
-        #         sql.SQL(
-        #             "ALTER USER {} SET max_parallel_maintenance_workers TO '{}';"
-        #         ).format(
-        #             sql.Identifier(self.db_config["user"]),
-        #             index_param["max_parallel_workers"],
-        #         )
-        #     )
-        #     self.cursor.execute(
-        #         sql.SQL("SET max_parallel_workers TO '{}';").format(
-        #             index_param["max_parallel_workers"]
-        #         )
-        #     )
-        #     self.cursor.execute(
-        #         sql.SQL(
-        #             "ALTER USER {} SET max_parallel_workers TO '{}';"
-        #         ).format(
-        #             sql.Identifier(self.db_config["user"]),
-        #             index_param["max_parallel_workers"],
-        #         )
-        #     )
-        #     self.cursor.execute(
-        #         sql.SQL(
-        #             "ALTER TABLE {} SET (parallel_workers = {});"
-        #         ).format(
-        #             sql.Identifier(self.table_name),
-        #             index_param["max_parallel_workers"],
-        #         )
-        #     )
-        #     self.conn.commit()
-
-        # results = self.cursor.execute(
-        #     sql.SQL("SHOW max_parallel_maintenance_workers;")
-        # ).fetchall()
-        # results.extend(
-        #     self.cursor.execute(sql.SQL("SHOW max_parallel_workers;")).fetchall()
-        # )
+        # openGauss has no max_parallel_maintenance_workers GUC; index build
+        # parallelism is taken from the table's parallel_workers reloption set in _create_table.
         results = self.cursor.execute(sql.SQL("SHOW maintenance_work_mem;")).fetchall()
         log.info(f"{self.name} parallel index creation parameters: {results}")
 
@@ -239,42 +190,40 @@ class openGauss(VectorDB):
         self._set_parallel_index_build_param()
         options = []
         for option in index_param["index_creation_with_options"]:
-            if option['val'] is not None:
+            if option["val"] is not None:
                 options.append(
                     sql.SQL("{option_name} = {val}").format(
-                        option_name=sql.Identifier(option['option_name']),
-                        val=sql.Identifier(str(option['val'])),
+                        option_name=sql.Identifier(option["option_name"]),
+                        val=sql.Identifier(str(option["val"])),
                     )
                 )
         index_type = index_param["index_type"]
-        if index_param["index_type"] == 'HNSWPQ':
-            index_type = 'hnsw'
+        if index_param["index_type"] == "HNSWPQ":
+            index_type = "hnsw"
             options.append(
                 sql.SQL("{option_name} = {val}").format(
-                    option_name=sql.Identifier('enable_pq'),
-                    val=sql.Identifier('on'), 
+                    option_name=sql.Identifier("enable_pq"),
+                    val=sql.Identifier("on"),
                 )
             )
-        if any(options):
-            with_clause = sql.SQL("WITH ({});").format(sql.SQL(", ").join(options))
-        else:
-            with_clause = sql.Composed(())
+        if index_param["index_type"] == IndexType.GV_GRAPH.value:
+            # gv_graph lives in the gv_index extension; creating it is idempotent.
+            index_type = "gv_graph"
+            self.cursor.execute(sql.SQL("CREATE EXTENSION IF NOT EXISTS gv_index;"))
+            self.conn.commit()
+        with_clause = sql.SQL("WITH ({});").format(sql.SQL(", ").join(options)) if any(options) else sql.Composed(())
 
-        index_create_sql = sql.SQL(
-            """
-            CREATE INDEX IF NOT EXISTS {index_name} ON public.{table_name} 
+        index_create_sql = sql.SQL("""
+            CREATE INDEX IF NOT EXISTS {index_name} ON public.{table_name}
             USING {index_type} (embedding {embedding_metric})
-            """
-        ).format(
+            """).format(
             index_name=sql.Identifier(self._index_name),
             table_name=sql.Identifier(self.table_name),
             index_type=sql.Identifier(index_type),
             embedding_metric=sql.Identifier(index_param["metric"]),
         )
 
-        index_create_sql_with_with_clause = (
-            index_create_sql + with_clause
-        ).join(" ")
+        index_create_sql_with_with_clause = (index_create_sql + with_clause).join(" ")
         log.info(index_create_sql_with_with_clause.as_string(self.cursor))
         self.cursor.execute(index_create_sql_with_with_clause)
         self.conn.commit()
@@ -286,27 +235,34 @@ class openGauss(VectorDB):
         try:
             log.info(f"{self.name} client create table : {self.table_name}")
 
-            # create table
+            # create table; gv_graph requires a ustore table
+            if self.case_config.index_param()["index_type"] == IndexType.GV_GRAPH.value:
+                table_storage = sql.SQL(" WITH (storage_type=ustore)")
+            else:
+                table_storage = sql.SQL("")
             self.cursor.execute(
                 sql.SQL(
-                    "CREATE TABLE IF NOT EXISTS public.{table_name} (id BIGINT PRIMARY KEY, embedding vector({dim}));"
-                ).format(table_name=sql.Identifier(self.table_name), dim=dim)
+                    "CREATE TABLE IF NOT EXISTS public.{table_name} "
+                    "(id BIGINT PRIMARY KEY, embedding vector({dim})){table_storage};"
+                ).format(
+                    table_name=sql.Identifier(self.table_name),
+                    dim=dim,
+                    table_storage=table_storage,
+                )
             )
             self.cursor.execute(
-                sql.SQL(
-                    "ALTER TABLE public.{table_name} ALTER COLUMN embedding SET STORAGE PLAIN;"
-                ).format(table_name=sql.Identifier(self.table_name))
+                sql.SQL("ALTER TABLE public.{table_name} ALTER COLUMN embedding SET STORAGE PLAIN;").format(
+                    table_name=sql.Identifier(self.table_name)
+                )
             )
             self.cursor.execute(
-                sql.SQL(
-                    "ALTER TABLE public.{table_name} SET (parallel_workers = 32);"
-                ).format(table_name=sql.Identifier(self.table_name))
+                sql.SQL("ALTER TABLE public.{table_name} SET (parallel_workers = 32);").format(
+                    table_name=sql.Identifier(self.table_name)
+                )
             )
             self.conn.commit()
         except Exception as e:
-            log.warning(
-                f"Failed to create opengauss table: {self.table_name} error: {e}"
-            )
+            log.warning(f"Failed to create opengauss table: {self.table_name} error: {e}")
             raise e from None
 
     def insert_embeddings(
@@ -314,7 +270,7 @@ class openGauss(VectorDB):
         embeddings: list[list[float]],
         metadata: list[int],
         **kwargs: Any,
-    ) -> Tuple[int, Optional[Exception]]:
+    ) -> tuple[int, Exception | None]:
         assert self.conn is not None, "Connection is not initialized"
         assert self.cursor is not None, "Cursor is not initialized"
 
@@ -337,9 +293,7 @@ class openGauss(VectorDB):
 
             return len(metadata), None
         except Exception as e:
-            log.warning(
-                f"Failed to insert data into opengauss table ({self.table_name}), error: {e}"
-            )
+            log.warning(f"Failed to insert data into opengauss table ({self.table_name}), error: {e}")
             return 0, e
 
     def search_embedding(
@@ -352,8 +306,6 @@ class openGauss(VectorDB):
         assert self.conn is not None, "Connection is not initialized"
         assert self.cursor is not None, "Cursor is not initialized"
         q = np.asarray(query)
-        result = self.cursor.execute(
-            self._unfiltered_search, (q, k), prepare=True, binary=True
-        )
+        result = self.cursor.execute(self._unfiltered_search, (q, k), prepare=True, binary=True)
 
         return [int(i[0]) for i in result.fetchall()]

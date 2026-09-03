@@ -173,10 +173,14 @@ class CaseConfigParamType(Enum):
     exbits = "exbits"
     number_of_regions = "number_of_regions"
 
-    # opengauss params
-    pq_m = "pq_m"
+    # opengauss params (pq_m is shared with the Lindorm block above)
     pq_ksub = "pq_ksub"
     hnsw_earlystop_threshold = "hnsw_earlystop_threshold"
+    # opengauss gv_graph params (graph_degree / quantization_type are shared above)
+    subgraph_count = "subgraph_count"
+    num_parallels = "num_parallels"
+    gv_graph_nprobes = "gv_graph_nprobes"
+    build_with_quantized_vector = "build_with_quantized_vector"
 
 
 class CustomizedCase(BaseModel):

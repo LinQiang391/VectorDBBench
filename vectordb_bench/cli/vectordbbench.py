@@ -19,6 +19,7 @@ from ..backend.clients.mariadb.cli import MariaDBHNSW
 from ..backend.clients.memorydb.cli import MemoryDB
 from ..backend.clients.milvus.cli import MilvusAutoIndex
 from ..backend.clients.oceanbase.cli import OceanBaseHNSW, OceanBaseIVF
+from ..backend.clients.openGauss.cli import openGaussGVGraph, openGaussHNSW, openGaussHNSWPQ, openGaussIVFFlat
 from ..backend.clients.oss_opensearch.cli import OSSOpenSearch
 from ..backend.clients.pgdiskann.cli import PgDiskAnn
 from ..backend.clients.pgvecto_rs.cli import PgVectoRSHNSW, PgVectoRSIVFFlat
@@ -44,7 +45,6 @@ from ..backend.clients.vespa.cli import Vespa
 from ..backend.clients.weaviate_cloud.cli import Weaviate
 from ..backend.clients.zilliz_cloud.cli import ZillizAutoIndex
 from ..backend.clients.zvec.cli import Zvec
-from ..backend.clients.openGauss.cli import openGaussHNSW, openGaussHNSWPQ, openGaussIVFFlat
 from .batch_cli import BatchCli
 from .cli import cli
 
@@ -99,6 +99,7 @@ cli.add_command(PolarDBHNSWSQ)
 cli.add_command(openGaussHNSW)
 cli.add_command(openGaussHNSWPQ)
 cli.add_command(openGaussIVFFlat)
+cli.add_command(openGaussGVGraph)
 
 
 if __name__ == "__main__":

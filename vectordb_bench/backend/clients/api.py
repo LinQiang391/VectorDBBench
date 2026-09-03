@@ -52,6 +52,7 @@ class IndexType(StrEnum):
     Hologres_HGraph = "HGraph"
     Hologres_Graph = "Graph"
     HNSWPQ = "HNSWPQ"
+    GV_GRAPH = "GV_GRAPH"
     NONE = "NONE"
 
 

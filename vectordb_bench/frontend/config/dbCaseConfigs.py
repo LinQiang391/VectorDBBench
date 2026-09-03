@@ -668,6 +668,7 @@ CaseConfigParamInput_IndexType_openGauss = CaseConfigInput(
             IndexType.HNSW.value,
             IndexType.IVFFlat.value,
             IndexType.HNSWPQ.value,
+            IndexType.GV_GRAPH.value,
         ],
     },
 )
@@ -1496,6 +1497,66 @@ CaseConfigParamInput_PQKSUB_openGaussPQ = CaseConfigInput(
     },
     isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None)
     == IndexType.HNSWPQ.value,
+)
+
+CaseConfigParamInput_GraphDegree_openGaussGV = CaseConfigInput(
+    label=CaseConfigParamType.graph_degree,
+    inputType=InputType.Number,
+    inputConfig={
+        "min": 4,
+        "max": 256,
+        "value": 48,
+    },
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.GV_GRAPH.value,
+)
+
+CaseConfigParamInput_SubgraphCount_openGaussGV = CaseConfigInput(
+    label=CaseConfigParamType.subgraph_count,
+    inputType=InputType.Number,
+    inputConfig={
+        "min": 1,
+        "max": 64,
+        "value": 2,
+    },
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.GV_GRAPH.value,
+)
+
+CaseConfigParamInput_NumParallels_openGaussGV = CaseConfigInput(
+    label=CaseConfigParamType.num_parallels,
+    inputType=InputType.Number,
+    inputConfig={
+        "min": 1,
+        "max": 256,
+        "value": 32,
+    },
+    inputHelp="Index build parallelism for gv_graph",
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.GV_GRAPH.value,
+)
+
+CaseConfigParamInput_QuantizationType_openGaussGV = CaseConfigInput(
+    label=CaseConfigParamType.quantizationType,
+    inputType=InputType.Text,
+    inputConfig={"value": "lvq"},
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.GV_GRAPH.value,
+)
+
+CaseConfigParamInput_BuildWithQuantizedVector_openGaussGV = CaseConfigInput(
+    label=CaseConfigParamType.build_with_quantized_vector,
+    inputType=InputType.Bool,
+    inputConfig={"value": False},
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.GV_GRAPH.value,
+)
+
+CaseConfigParamInput_NProbes_openGaussGV = CaseConfigInput(
+    label=CaseConfigParamType.gv_graph_nprobes,
+    inputType=InputType.Number,
+    inputConfig={
+        "min": 1,
+        "max": 4096,
+        "value": 128,
+    },
+    inputHelp="Search width; sets session GUC gv_graph_nprobes",
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.GV_GRAPH.value,
 )
 
 CaseConfigParamInput_QuantizationType_PgVectoRS = CaseConfigInput(
@@ -2381,7 +2442,7 @@ PgVectorPerformanceConfig = [
     CaseConfigParamInput_quantized_fetch_limit_PgVector,
 ]
 
-openGaussLoadingConfig = [
+OpenGaussLoadingConfig = [
     CaseConfigParamInput_IndexType_openGauss,
     CaseConfigParamInput_Lists_openGauss,
     CaseConfigParamInput_m,
@@ -2391,10 +2452,15 @@ openGaussLoadingConfig = [
     CaseConfigParamInput_PQM_openGaussPQ,
     CaseConfigParamInput_PQKSUB_openGaussPQ,
     CaseConfigParamInput_EFSearch_openGaussPQ,
+    CaseConfigParamInput_GraphDegree_openGaussGV,
+    CaseConfigParamInput_SubgraphCount_openGaussGV,
+    CaseConfigParamInput_NumParallels_openGaussGV,
+    CaseConfigParamInput_QuantizationType_openGaussGV,
+    CaseConfigParamInput_BuildWithQuantizedVector_openGaussGV,
     #CaseConfigParamInput_maintenance_work_mem_openGauss,
     #CaseConfigParamInput_max_parallel_workers_openGauss,
 ]
-openGaussPerformanceConfig = [
+OpenGaussPerformanceConfig = [
     CaseConfigParamInput_IndexType_openGauss,
     CaseConfigParamInput_m,
     CaseConfigParamInput_EFConstruction_openGauss,
@@ -2406,6 +2472,12 @@ openGaussPerformanceConfig = [
     CaseConfigParamInput_PQM_openGaussPQ,
     CaseConfigParamInput_PQKSUB_openGaussPQ,
     CaseConfigParamInput_EFSearch_openGaussPQ,
+    CaseConfigParamInput_GraphDegree_openGaussGV,
+    CaseConfigParamInput_SubgraphCount_openGaussGV,
+    CaseConfigParamInput_NumParallels_openGaussGV,
+    CaseConfigParamInput_QuantizationType_openGaussGV,
+    CaseConfigParamInput_BuildWithQuantizedVector_openGaussGV,
+    CaseConfigParamInput_NProbes_openGaussGV,
     #CaseConfigParamInput_maintenance_work_mem_PgVector,
     #CaseConfigParamInput_max_parallel_workers_PgVector,
 ]
@@ -3166,8 +3238,8 @@ CASE_CONFIG_MAP = {
         CaseLabel.Performance: PgVectorPerformanceConfig,
     },
     DB.openGauss: {
-        CaseLabel.Load: openGaussLoadingConfig,
-        CaseLabel.Performance: openGaussPerformanceConfig,
+        CaseLabel.Load: OpenGaussLoadingConfig,
+        CaseLabel.Performance: OpenGaussPerformanceConfig,
     },
     DB.PgVectoRS: {
         CaseLabel.Load: PgVectoRSLoadingConfig,
