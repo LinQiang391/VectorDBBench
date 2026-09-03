@@ -193,6 +193,10 @@ class CaseConfigParamType(Enum):
     rbq_sample_rows = "rbq_sample_rows"
     by_residual = "by_residual"
     ivfpq_kreorder = "ivfpq_kreorder"
+    # opengauss NPU offload (session-level GUCs)
+    enable_npu = "enable_npu"
+    npu_device_mask = "npu_device_mask"
+    npu_device_max_mem = "npu_device_max_mem"
 
 
 class CustomizedCase(BaseModel):

@@ -138,6 +138,7 @@ class openGaussIVFFlatConfig(openGaussIndexConfig):
 
     lists: int | None
     probes: int | None
+    enable_npu: str | None = None
     index: IndexType = IndexType.ES_IVFFlat
     maintenance_work_mem: str | None = None
     max_parallel_workers: int | None = None
@@ -158,7 +159,7 @@ class openGaussIVFFlatConfig(openGaussIndexConfig):
         }
 
     def session_param(self) -> openGaussSessionCommands:
-        session_parameters = {"ivfflat_probes": self.probes}
+        session_parameters = {"ivfflat_probes": self.probes, "enable_npu": self.enable_npu}
         return {"session_options": self._optionally_build_set_options(session_parameters)}
 
 
@@ -175,6 +176,7 @@ class openGaussIVFPQConfig(openGaussIndexConfig):
     pq_ksub: int | None = 256
     by_residual: str | None = "off"
     ivfpq_kreorder: int | None = None
+    enable_npu: str | None = None
     index: IndexType = IndexType.IVFPQ_OG
     maintenance_work_mem: str | None = None
     max_parallel_workers: int | None = None
@@ -204,6 +206,7 @@ class openGaussIVFPQConfig(openGaussIndexConfig):
         session_parameters = {
             "ivfflat_probes": self.probes,
             "ivfpq_kreorder": self.ivfpq_kreorder,
+            "enable_npu": self.enable_npu,
         }
         return {"session_options": self._optionally_build_set_options(session_parameters)}
 
@@ -401,8 +404,11 @@ class openGaussGVGraphConfig(openGaussIndexConfig):
     algorithm are configurable:
     - `storage_type`: `ustore` on the 0707/0728 builds, `astore` on the GV/NPU build.
       The table is created with the same storage engine as the index.
-    - `prune_alg`: `vamana` is the CPU graph builder; `npu_knn` requires an Ascend NPU
-      and hangs on CPU-only hosts. Leave it unset to use the server default.
+    - `prune_alg`: `vamana` is the CPU graph builder; `npu_knn` offloads graph building
+      to an Ascend NPU and hangs on CPU-only hosts. Leave it unset to use the server
+      default. When using `npu_knn`, set `npu_device_mask` to the container-visible
+      device bitmask: passing through a single device makes it ACL device 0, so the
+      mask is 1 (`1 << 0`) regardless of the host device number.
     - Only L2 and COSINE metrics are supported.
     - The ORDER BY operator bound to the cosine opclass also differs between builds
       (`<+>` on older builds, `<=>` on newer ones). `parse_metric_fun_op` returns the
@@ -421,6 +427,8 @@ class openGaussGVGraphConfig(openGaussIndexConfig):
     storage_type: str = "astore"
     prune_alg: str | None = "vamana"
     gv_graph_nprobes: int | None = 128
+    npu_device_mask: int | None = None
+    npu_device_max_mem: int | None = None
     index: IndexType = IndexType.GV_GRAPH
     maintenance_work_mem: str | None = None
     max_parallel_workers: int | None = None
@@ -472,6 +480,8 @@ class openGaussGVGraphConfig(openGaussIndexConfig):
         session_parameters = {
             "gv_graph_nprobes": self.gv_graph_nprobes,
             "enable_indexscan_optimization": "on",
+            "npu_device_mask": self.npu_device_mask,
+            "npu_device_max_mem": self.npu_device_max_mem,
         }
         return {"session_options": self._optionally_build_set_options(session_parameters)}
 

@@ -56,7 +56,24 @@ class openGaussTypedDict(CommonTypedDict):
     ]
 
 
-class openGaussIVFFlatTypedDict(openGaussTypedDict, IVFFlatTypedDict): ...
+class openGaussNPUTypedDict(TypedDict):
+    """Session GUC that offloads ivfflat search to an Ascend NPU.
+
+    The companion switches `enable_ivfflat_npu`, `cache_data_on_npu` and
+    `ivfflat_npubind_info` are postmaster-level and must be set on the server.
+    """
+
+    enable_npu: Annotated[
+        str | None,
+        click.option(
+            "--enable-npu",
+            type=click.Choice(["on", "off"], case_sensitive=False),
+            help="Session GUC enable_npu; requires the server to be started with enable_ivfflat_npu=on",
+        ),
+    ]
+
+
+class openGaussIVFFlatTypedDict(openGaussTypedDict, IVFFlatTypedDict, openGaussNPUTypedDict): ...
 
 
 @cli.command()
@@ -77,7 +94,12 @@ def openGaussIVFFlat(
             port=parameters["port"],
             db_name=parameters["db_name"],
         ),
-        db_case_config=openGaussIVFFlatConfig(metric_type=None, lists=parameters["lists"], probes=parameters["probes"]),
+        db_case_config=openGaussIVFFlatConfig(
+            metric_type=None,
+            lists=parameters["lists"],
+            probes=parameters["probes"],
+            enable_npu=parameters["enable_npu"],
+        ),
         **parameters,
     )
 
@@ -251,7 +273,7 @@ def openGaussHNSWRBQ(**parameters: Unpack[openGaussHNSWRBQTypedDict]):
     )
 
 
-class openGaussIVFPQTypedDict(openGaussTypedDict, IVFFlatTypedDict):
+class openGaussIVFPQTypedDict(openGaussTypedDict, IVFFlatTypedDict, openGaussNPUTypedDict):
     pq_m: Annotated[int | None, click.option("--pq-m", type=int, default=8, show_default=True, help="ivfpq pq_m")]
     pq_ksub: Annotated[
         int | None,
@@ -296,6 +318,7 @@ def openGaussIVFPQ(**parameters: Unpack[openGaussIVFPQTypedDict]):
             pq_ksub=parameters["pq_ksub"],
             by_residual=parameters["by_residual"],
             ivfpq_kreorder=parameters["ivfpq_kreorder"],
+            enable_npu=parameters["enable_npu"],
             maintenance_work_mem=parameters["maintenance_work_mem"],
             max_parallel_workers=parameters["max_parallel_workers"],
         ),
@@ -427,6 +450,20 @@ class openGaussGVGraphTypedDict(openGaussTypedDict):
             help="gv_graph search width, sets session GUC gv_graph_nprobes",
         ),
     ]
+    npu_device_mask: Annotated[
+        int | None,
+        click.option(
+            "--npu-device-mask",
+            type=int,
+            help="Bitmask of NPU devices used by gv_index; pass 1 when a single device is "
+            "forwarded into the container (it becomes ACL device 0). Only meaningful with "
+            "--prune-alg npu_knn",
+        ),
+    ]
+    npu_device_max_mem: Annotated[
+        int | None,
+        click.option("--npu-device-max-mem", type=int, help="Max NPU device memory (KB) for a gv_index build"),
+    ]
 
 
 @cli.command()
@@ -458,6 +495,8 @@ def openGaussGVGraph(
             storage_type=parameters["storage_type"],
             prune_alg=parameters["prune_alg"],
             gv_graph_nprobes=parameters["gv_graph_nprobes"],
+            npu_device_mask=parameters["npu_device_mask"],
+            npu_device_max_mem=parameters["npu_device_max_mem"],
             maintenance_work_mem=parameters["maintenance_work_mem"],
             max_parallel_workers=parameters["max_parallel_workers"],
         ),

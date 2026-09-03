@@ -1691,6 +1691,31 @@ CaseConfigParamInput_KReorder_openGaussIVFPQ = CaseConfigInput(
     isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.IVFPQ_OG.value,
 )
 
+CaseConfigParamInput_NPUDeviceMask_openGaussGV = CaseConfigInput(
+    label=CaseConfigParamType.npu_device_mask,
+    inputType=InputType.Number,
+    inputConfig={"min": 0, "max": 255, "value": 0},
+    inputHelp="Bitmask of NPU devices for gv_index; use 1 for a single forwarded device. 0 leaves it unset",
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.GV_GRAPH.value,
+)
+
+CaseConfigParamInput_NPUDeviceMaxMem_openGaussGV = CaseConfigInput(
+    label=CaseConfigParamType.npu_device_max_mem,
+    inputType=InputType.Number,
+    inputConfig={"min": 0, "max": 1048576, "value": 0},
+    inputHelp="Max NPU device memory (KB) for a gv_index build; 0 leaves it unset",
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) == IndexType.GV_GRAPH.value,
+)
+
+CaseConfigParamInput_EnableNPU_openGaussIVF = CaseConfigInput(
+    label=CaseConfigParamType.enable_npu,
+    inputType=InputType.Option,
+    inputConfig={"options": ["off", "on"]},
+    inputHelp="Session GUC enable_npu; the server must also run with enable_ivfflat_npu=on",
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None)
+    in (IndexType.IVFFlat.value, IndexType.IVFPQ_OG.value),
+)
+
 CaseConfigParamInput_EarlystopThreshold_openGaussHNSW = CaseConfigInput(
     label=CaseConfigParamType.hnsw_earlystop_threshold,
     inputType=InputType.Number,
@@ -2610,6 +2635,8 @@ OpenGaussLoadingConfig = [
     CaseConfigParamInput_PQM_openGaussIVFPQ,
     CaseConfigParamInput_PQKSUB_openGaussIVFPQ,
     CaseConfigParamInput_ByResidual_openGaussIVFPQ,
+    CaseConfigParamInput_NPUDeviceMask_openGaussGV,
+    CaseConfigParamInput_NPUDeviceMaxMem_openGaussGV,
     # CaseConfigParamInput_maintenance_work_mem_openGauss,
     # CaseConfigParamInput_max_parallel_workers_openGauss,
 ]
@@ -2650,6 +2677,9 @@ OpenGaussPerformanceConfig = [
     CaseConfigParamInput_ByResidual_openGaussIVFPQ,
     CaseConfigParamInput_KReorder_openGaussIVFPQ,
     CaseConfigParamInput_EarlystopThreshold_openGaussHNSW,
+    CaseConfigParamInput_NPUDeviceMask_openGaussGV,
+    CaseConfigParamInput_NPUDeviceMaxMem_openGaussGV,
+    CaseConfigParamInput_EnableNPU_openGaussIVF,
     # CaseConfigParamInput_maintenance_work_mem_PgVector,
     # CaseConfigParamInput_max_parallel_workers_PgVector,
 ]

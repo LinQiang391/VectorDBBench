@@ -67,12 +67,38 @@ class openGauss(VectorDB):
             self._drop_table()
             self._create_table(dim)
             if self.case_config.create_index_before_load:
+                self._apply_session_options()
                 self._create_index()
 
         self.cursor.close()
         self.conn.close()
         self.cursor = None
         self.conn = None
+
+    def _apply_session_options(self) -> None:
+        """Apply the case's session GUCs to the current connection.
+
+        Called for every session that builds an index or runs searches, so settings such
+        as `npu_device_mask` (needed by a `prune_alg=npu_knn` build) are in effect for
+        both the build and the search path.
+        """
+        assert self.conn is not None, "Connection is not initialized"
+        assert self.cursor is not None, "Cursor is not initialized"
+
+        # openGauss's cost model prefers a sequential scan for ivfflat-based indexes on
+        # ORDER BY ... LIMIT queries, which would silently benchmark a brute-force scan
+        # instead of the index. Disable it so the configured index is actually measured.
+        self.cursor.execute(sql.SQL("SET enable_seqscan = off;"))
+
+        session_options: Sequence[dict[str, Any]] = self.case_config.session_param()["session_options"]
+        for setting in session_options:
+            command = sql.SQL("SET {setting_name} = {val};").format(
+                setting_name=sql.Identifier(setting["parameter"]["setting_name"]),
+                val=sql.Identifier(str(setting["parameter"]["val"])),
+            )
+            log.debug(command.as_string(self.cursor))
+            self.cursor.execute(command)
+        self.conn.commit()
 
     @staticmethod
     def _create_connection(**kwargs) -> tuple[Connection, Cursor]:
@@ -96,25 +122,7 @@ class openGauss(VectorDB):
         """
 
         self.conn, self.cursor = self._create_connection(**self.db_config)
-
-        # openGauss's cost model prefers a sequential scan for ivfflat-based indexes on
-        # ORDER BY ... LIMIT queries, which would silently benchmark a brute-force scan
-        # instead of the index. Disable it so the configured index is actually measured.
-        self.cursor.execute(sql.SQL("SET enable_seqscan = off;"))
-        self.conn.commit()
-
-        # index configuration may have commands defined that we should set during each client session
-        session_options: Sequence[dict[str, Any]] = self.case_config.session_param()["session_options"]
-
-        if len(session_options) > 0:
-            for setting in session_options:
-                command = sql.SQL("SET {setting_name} " + "= {val};").format(
-                    setting_name=sql.Identifier(setting["parameter"]["setting_name"]),
-                    val=sql.Identifier(str(setting["parameter"]["val"])),
-                )
-                log.debug(command.as_string(self.cursor))
-                self.cursor.execute(command)
-            self.conn.commit()
+        self._apply_session_options()
 
         self._unfiltered_search = sql.Composed(
             [
