@@ -59,6 +59,10 @@ class openGaussIndexConfig(BaseModel, DBCaseConfig):
     metric_type: MetricType | None = None
     create_index_before_load: bool = False
     create_index_after_load: bool = True
+    distributed: bool = False
+    shard_count: int = 4
+    distribution_column: str = "id"
+    dn_nodes: str = ""
 
     def parse_metric(self) -> str:
         if self.metric_type == MetricType.L2:

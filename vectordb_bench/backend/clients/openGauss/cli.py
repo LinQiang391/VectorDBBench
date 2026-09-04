@@ -33,6 +33,22 @@ class openGaussTypedDict(CommonTypedDict):
     host: Annotated[str, click.option("--host", type=str, help="Db host", required=True)]
     port: Annotated[int, click.option("--port", type=int, help="Db port", required=True)]
     db_name: Annotated[str, click.option("--db-name", type=str, help="Db name", required=True)]
+    distributed: Annotated[
+        bool,
+        click.option("--distributed/--no-distributed", default=False, help="Create an SPQ distributed table"),
+    ]
+    shard_count: Annotated[
+        int,
+        click.option("--shard-count", type=int, default=4, show_default=True, help="Number of SPQ shards"),
+    ]
+    distribution_column: Annotated[
+        str,
+        click.option("--distribution-column", type=str, default="id", show_default=True),
+    ]
+    dn_nodes: Annotated[
+        str,
+        click.option("--dn-nodes", type=str, default="", help="Comma-separated DN node names"),
+    ]
     maintenance_work_mem: Annotated[
         str | None,
         click.option(
@@ -485,6 +501,10 @@ def openGaussGVGraph(
             db_name=parameters["db_name"],
         ),
         db_case_config=openGaussGVGraphConfig(
+            distributed=parameters["distributed"],
+            shard_count=parameters["shard_count"],
+            distribution_column=parameters["distribution_column"],
+            dn_nodes=parameters["dn_nodes"],
             graph_degree=parameters["graph_degree"],
             subgraph_count=parameters["subgraph_count"],
             num_parallels=parameters["num_parallels"],

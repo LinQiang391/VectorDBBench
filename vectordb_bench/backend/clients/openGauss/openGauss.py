@@ -66,14 +66,39 @@ class openGauss(VectorDB):
             self._drop_index()
             self._drop_table()
             self._create_table(dim)
+            self._create_distributed_table()
             if self.case_config.create_index_before_load:
                 self._apply_session_options()
                 self._create_index()
+        elif self.case_config.create_index_after_load and not self._index_is_ready():
+            self._apply_session_options()
+            self._create_index()
 
         self.cursor.close()
         self.conn.close()
         self.cursor = None
         self.conn = None
+
+    def _index_is_ready(self) -> bool:
+        assert self.conn is not None, "Connection is not initialized"
+        assert self.cursor is not None, "Cursor is not initialized"
+        self.cursor.execute(
+            """
+            SELECT i.indisvalid AND i.indisready
+            FROM pg_index i
+            JOIN pg_class c ON c.oid = i.indexrelid
+            JOIN pg_class t ON t.oid = i.indrelid
+            JOIN pg_namespace n ON n.oid = t.relnamespace
+            WHERE c.relname = %s
+              AND t.relname = %s
+              AND n.nspname = 'public'
+            LIMIT 1
+            """,
+            (self._index_name, self.table_name),
+        )
+        row = self.cursor.fetchone()
+        self.conn.rollback()
+        return bool(row and row[0])
 
     def _apply_session_options(self) -> None:
         """Apply the case's session GUCs to the current connection.
@@ -89,6 +114,8 @@ class openGauss(VectorDB):
         # ORDER BY ... LIMIT queries, which would silently benchmark a brute-force scan
         # instead of the index. Disable it so the configured index is actually measured.
         self.cursor.execute(sql.SQL("SET enable_seqscan = off;"))
+        if self.case_config.distributed:
+            self.cursor.execute(sql.SQL("SET spq.propagate_set_commands = local;"))
 
         session_options: Sequence[dict[str, Any]] = self.case_config.session_param()["session_options"]
         for setting in session_options:
@@ -191,6 +218,25 @@ class openGauss(VectorDB):
             sql.SQL("DROP TABLE IF EXISTS public.{table_name}").format(table_name=sql.Identifier(self.table_name))
         )
         self.conn.commit()
+
+    def _create_distributed_table(self) -> None:
+        if not self.case_config.distributed:
+            return
+        assert self.conn is not None, "Connection is not initialized"
+        assert self.cursor is not None, "Cursor is not initialized"
+        self.cursor.execute(
+            "SELECT create_distributed_table(%s, %s, shard_count := %s)",
+            (
+                f"public.{self.table_name}",
+                self.case_config.distribution_column,
+                self.case_config.shard_count,
+            ),
+        )
+        self.conn.commit()
+        log.info(
+            f"{self.name} distributed table ready: {self.table_name}, "
+            f"shards={self.case_config.shard_count}"
+        )
 
     def ready_to_load(self):
         pass

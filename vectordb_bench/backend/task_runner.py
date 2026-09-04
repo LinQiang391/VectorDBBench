@@ -259,7 +259,13 @@ class CaseRunner(BaseModel):
                 self.ca.load_timeout,
                 max_workers=self.config.load_concurrency or None,
             )
-            runner.run()
+            inserted_count = runner.run()
+            expected_count = self.ca.dataset.data.size
+            if inserted_count != expected_count:
+                raise RuntimeError(
+                    f"openGauss loaded {inserted_count} rows, expected {expected_count}"
+                )
+            return inserted_count
         except Exception as e:
             raise e from None
         finally:
