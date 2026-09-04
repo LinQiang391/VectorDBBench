@@ -180,6 +180,7 @@ def get_custom_case_config(parameters: dict) -> dict:
                 "file_count": parameters["custom_dataset_file_count"],
                 "use_shuffled": parameters["custom_dataset_use_shuffled"],
                 "with_gt": parameters["custom_dataset_with_gt"],
+                "train_glob": parameters.get("custom_dataset_train_glob", ""),
             },
         }
     elif parameters["case_type"] == "NewIntFilterPerformanceCase":
@@ -431,6 +432,15 @@ class CommonTypedDict(TypedDict):
             "--custom-dataset-with-gt/--skip-custom-dataset-with-gt",
             help="Custom dataset with ground truth",
             default=True,
+            show_default=True,
+        ),
+    ]
+    custom_dataset_train_glob: Annotated[
+        str,
+        click.option(
+            "--custom-dataset-train-glob",
+            help="Glob for custom train Parquet files, e.g. train-*.parquet",
+            default="",
             show_default=True,
         ),
     ]

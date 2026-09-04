@@ -15,6 +15,7 @@ class CustomDatasetConfig(BaseModel):
     use_shuffled: bool = False
     with_gt: bool = True
     train_name: str = "train"
+    train_glob: str = ""
     test_name: str = "test"
     gt_name: str = "neighbors"
     train_id_name: str = "id"

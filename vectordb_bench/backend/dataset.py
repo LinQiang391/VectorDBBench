@@ -122,13 +122,23 @@ class CustomDataset(BaseDataset):
 
     @property
     def train_files(self) -> list[str]:
-        train_file = self.train_file
-        prefix = f"{train_file}"
+        train_file_specification = self.train_file.strip()
+        if any(character in train_file_specification for character in "*?[]"):
+            dataset_directory = pathlib.Path(config.DATASET_LOCAL_DIR, self.name.lower(), self.dir)
+            return sorted(
+                str(path.relative_to(dataset_directory))
+                for path in dataset_directory.glob(train_file_specification)
+                if path.is_file() and path.suffix == ".parquet"
+            )
+
         train_files = []
-        prefix_s = [item.strip() for item in prefix.split(",") if item.strip()]
-        for i in range(len(prefix_s)):
-            sub_file = f"{prefix_s[i]}.parquet"
-            train_files.append(sub_file)
+        for file_name in train_file_specification.split(","):
+            normalized_file_name = file_name.strip()
+            if not normalized_file_name:
+                continue
+            if not normalized_file_name.endswith(".parquet"):
+                normalized_file_name += ".parquet"
+            train_files.append(normalized_file_name)
         return train_files
 
 

@@ -105,13 +105,15 @@ class CaseRunner(BaseModel):
 
     def init_db(self, drop_old: bool = True) -> None:
         db_cls = self.config.db.init_cls
-        # Compose a compact, case-unique collection/table name for Doris to avoid cross-case interference
+        # Compose a compact, case-unique collection/table name for SQL backends to avoid cross-case interference.
         collection_name = None
         try:
-            if self.config.db == DB.Doris:
+            if self.config.db in {DB.Doris, DB.openGauss}:
                 # Primary identifier = case-type enum name from CLI (e.g., Performance768D10M)
                 case_type_name = self.config.case_config.case_id.name
                 base = f"{case_type_name.lower()}"
+                if self.config.db == DB.openGauss and self.ca.dataset.data.is_custom:
+                    base = f"custom_{self.ca.dataset.data.name.lower()}"
                 # Sanitize to [a-z0-9_]
                 base = re.sub(r"[^a-z0-9_]+", "_", base).strip("_")
                 # Cap to 63 chars; add short hash if truncated
