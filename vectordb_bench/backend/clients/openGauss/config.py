@@ -1,8 +1,8 @@
 from abc import abstractmethod
 from collections.abc import Mapping, Sequence
-from typing import Any, LiteralString, TypedDict
+from typing import Any, Literal, LiteralString, TypedDict
 
-from pydantic import BaseModel, SecretStr
+from pydantic import BaseModel, Field, SecretStr
 
 from ..api import DBCaseConfig, DBConfig, IndexType, MetricType
 
@@ -490,6 +490,53 @@ class openGaussGVGraphConfig(openGaussIndexConfig):
         return {"session_options": self._optionally_build_set_options(session_parameters)}
 
 
+class openGaussDiskANNConfig(openGaussIndexConfig):
+    index: Literal[IndexType.DISKANN] = IndexType.DISKANN
+    distributed: Literal[False] = False
+    create_index_before_load: Literal[False] = False
+    create_index_after_load: Literal[True] = True
+    index_size: int = Field(default=100, ge=16, le=1000, strict=True)
+    diskann_probes: int = Field(default=128, ge=1, le=32768, strict=True)
+    maintenance_work_mem: str | None = None
+    max_parallel_workers: int | None = None
+
+    def _quantization_options(self) -> Mapping[str, Any]:
+        return {"enable_pq": "off"}
+
+    def validate_dimensions(self, dim: int) -> None:
+        if dim < 2 and self.metric_type in (None, MetricType.COSINE):
+            raise ValueError("DiskANN cosine indexes require at least two dimensions")
+
+    def index_param(self) -> openGaussIndexParam:
+        options = {"index_size": self.index_size, **self._quantization_options()}
+        return {
+            "metric": self.parse_metric(),
+            "index_type": self.index.value,
+            "index_creation_with_options": self._optionally_build_with_options(options),
+            "maintenance_work_mem": self.maintenance_work_mem,
+            "max_parallel_workers": self.max_parallel_workers,
+        }
+
+    def search_param(self) -> openGaussSearchParam:
+        return {"metric_fun_op": self.parse_metric_fun_op()}
+
+    def session_param(self) -> openGaussSessionCommands:
+        return {"session_options": self._optionally_build_set_options({"diskann_probes": self.diskann_probes})}
+
+
+class openGaussDiskANNPQConfig(openGaussDiskANNConfig):
+    index: Literal[IndexType.DISKANNPQ] = IndexType.DISKANNPQ
+    pq_m: int = Field(default=8, ge=1, le=192, strict=True)
+
+    def _quantization_options(self) -> Mapping[str, Any]:
+        return {"enable_pq": "on", "pq_m": self.pq_m}
+
+    def validate_dimensions(self, dim: int) -> None:
+        super().validate_dimensions(dim)
+        if dim % self.pq_m:
+            raise ValueError(f"DiskANNPQ requires dimensions ({dim}) divisible by pq_m ({self.pq_m})")
+
+
 _opengauss_case_config = {
     IndexType.HNSW: openGaussHNSWConfig,
     IndexType.HNSWPQ: openGaussHNSWPQConfig,
@@ -498,5 +545,7 @@ _opengauss_case_config = {
     IndexType.IVFFlat: openGaussIVFFlatConfig,
     IndexType.IVFPQ_OG: openGaussIVFPQConfig,
     IndexType.IVFRBQ: openGaussIVFRBQConfig,
+    IndexType.DISKANN: openGaussDiskANNConfig,
+    IndexType.DISKANNPQ: openGaussDiskANNPQConfig,
     IndexType.GV_GRAPH: openGaussGVGraphConfig,
 }

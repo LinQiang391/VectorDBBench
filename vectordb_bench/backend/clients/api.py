@@ -55,6 +55,7 @@ class IndexType(StrEnum):
     HNSWRBQ = "HNSWRBQ"
     IVFPQ_OG = "IVFPQ"
     IVFRBQ = "IVFRBQ"
+    DISKANNPQ = "DISKANNPQ"
     GV_GRAPH = "GV_GRAPH"
     NONE = "NONE"
 

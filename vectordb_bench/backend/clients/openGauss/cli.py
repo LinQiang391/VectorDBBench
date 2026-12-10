@@ -342,6 +342,62 @@ def openGaussIVFPQ(**parameters: Unpack[openGaussIVFPQTypedDict]):
     )
 
 
+class openGaussDiskANNTypedDict(openGaussTypedDict):
+    index_size: Annotated[
+        int, click.option("--index-size", type=click.IntRange(16, 1000), default=100, show_default=True)
+    ]
+    diskann_probes: Annotated[
+        int, click.option("--diskann-probes", type=click.IntRange(1, 32768), default=128, show_default=True)
+    ]
+
+
+class openGaussDiskANNPQTypedDict(openGaussDiskANNTypedDict):
+    pq_m: Annotated[int, click.option("--pq-m", type=click.IntRange(1, 192), default=8, show_default=True)]
+
+
+def _run_diskann(parameters, config_type, **quantization):
+    from .config import openGaussConfig
+
+    if parameters["distributed"]:
+        raise click.BadOptionUsage("--distributed", "openGauss DiskANN benchmarks require a local table")
+    parameters["custom_case"] = get_custom_case_config(parameters)
+    run(
+        db=DB.openGauss,
+        db_config=openGaussConfig(
+            db_label=parameters["db_label"],
+            user_name=SecretStr(parameters["user_name"]),
+            password=SecretStr(parameters["password"]),
+            host=parameters["host"],
+            port=parameters["port"],
+            db_name=parameters["db_name"],
+        ),
+        db_case_config=config_type(
+            index_size=parameters["index_size"],
+            diskann_probes=parameters["diskann_probes"],
+            maintenance_work_mem=parameters["maintenance_work_mem"],
+            max_parallel_workers=parameters["max_parallel_workers"],
+            **quantization,
+        ),
+        **parameters,
+    )
+
+
+@cli.command()
+@click_parameter_decorators_from_typed_dict(openGaussDiskANNTypedDict)
+def openGaussDiskANN(**parameters: Unpack[openGaussDiskANNTypedDict]):
+    from .config import openGaussDiskANNConfig
+
+    _run_diskann(parameters, openGaussDiskANNConfig)
+
+
+@cli.command()
+@click_parameter_decorators_from_typed_dict(openGaussDiskANNPQTypedDict)
+def openGaussDiskANNPQ(**parameters: Unpack[openGaussDiskANNPQTypedDict]):
+    from .config import openGaussDiskANNPQConfig
+
+    _run_diskann(parameters, openGaussDiskANNPQConfig, pq_m=parameters["pq_m"])
+
+
 class openGaussIVFRBQTypedDict(openGaussTypedDict, IVFFlatTypedDict, openGaussRBQTypedDict): ...
 
 

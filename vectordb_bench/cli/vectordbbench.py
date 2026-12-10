@@ -20,6 +20,8 @@ from ..backend.clients.memorydb.cli import MemoryDB
 from ..backend.clients.milvus.cli import MilvusAutoIndex
 from ..backend.clients.oceanbase.cli import OceanBaseHNSW, OceanBaseIVF
 from ..backend.clients.openGauss.cli import (
+    openGaussDiskANN,
+    openGaussDiskANNPQ,
     openGaussGVGraph,
     openGaussHNSW,
     openGaussHNSWPQ,
@@ -110,6 +112,8 @@ cli.add_command(openGaussHNSWRBQ)
 cli.add_command(openGaussIVFFlat)
 cli.add_command(openGaussIVFPQ)
 cli.add_command(openGaussIVFRBQ)
+cli.add_command(openGaussDiskANN)
+cli.add_command(openGaussDiskANNPQ)
 cli.add_command(openGaussGVGraph)
 
 

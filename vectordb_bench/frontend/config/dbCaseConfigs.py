@@ -671,6 +671,8 @@ CaseConfigParamInput_IndexType_openGauss = CaseConfigInput(
             IndexType.IVFFlat.value,
             IndexType.IVFPQ_OG.value,
             IndexType.IVFRBQ.value,
+            IndexType.DISKANN.value,
+            IndexType.DISKANNPQ.value,
             IndexType.GV_GRAPH.value,
         ],
     },
@@ -1643,6 +1645,30 @@ CaseConfigParamInput_SampleRows_openGaussRBQ = CaseConfigInput(
     inputConfig={"min": 1, "max": 1000000, "value": 1000},
     inputHelp="Query GUC rbq_sample_rows",
     isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType, None) in _OPENGAUSS_RBQ_INDEXES,
+)
+
+_OPENGAUSS_DISKANN = (IndexType.DISKANN.value, IndexType.DISKANNPQ.value)
+
+CaseConfigParamInput_IndexSize_openGaussDiskANN = CaseConfigInput(
+    label=CaseConfigParamType.index_size,
+    inputType=InputType.Number,
+    inputConfig={"min": 16, "max": 1000, "value": 100},
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType) in _OPENGAUSS_DISKANN,
+)
+
+CaseConfigParamInput_Probes_openGaussDiskANN = CaseConfigInput(
+    label=CaseConfigParamType.diskann_probes,
+    inputType=InputType.Number,
+    inputConfig={"min": 1, "max": 32768, "value": 128},
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType) in _OPENGAUSS_DISKANN,
+)
+
+CaseConfigParamInput_PQM_openGaussDiskANNPQ = CaseConfigInput(
+    label=CaseConfigParamType.pq_m,
+    inputType=InputType.Number,
+    inputConfig={"min": 1, "max": 192, "value": 8},
+    inputHelp="pq_m must divide the vector dimension",
+    isDisplayed=lambda config: config.get(CaseConfigParamType.IndexType) == IndexType.DISKANNPQ.value,
 )
 
 _OPENGAUSS_IVF_QUANTIZED = (IndexType.IVFPQ_OG.value, IndexType.IVFRBQ.value)
@@ -2635,6 +2661,8 @@ OpenGaussLoadingConfig = [
     CaseConfigParamInput_PQM_openGaussIVFPQ,
     CaseConfigParamInput_PQKSUB_openGaussIVFPQ,
     CaseConfigParamInput_ByResidual_openGaussIVFPQ,
+    CaseConfigParamInput_IndexSize_openGaussDiskANN,
+    CaseConfigParamInput_PQM_openGaussDiskANNPQ,
     CaseConfigParamInput_NPUDeviceMask_openGaussGV,
     CaseConfigParamInput_NPUDeviceMaxMem_openGaussGV,
     # CaseConfigParamInput_maintenance_work_mem_openGauss,
@@ -2675,7 +2703,10 @@ OpenGaussPerformanceConfig = [
     CaseConfigParamInput_PQM_openGaussIVFPQ,
     CaseConfigParamInput_PQKSUB_openGaussIVFPQ,
     CaseConfigParamInput_ByResidual_openGaussIVFPQ,
+    CaseConfigParamInput_IndexSize_openGaussDiskANN,
+    CaseConfigParamInput_PQM_openGaussDiskANNPQ,
     CaseConfigParamInput_KReorder_openGaussIVFPQ,
+    CaseConfigParamInput_Probes_openGaussDiskANN,
     CaseConfigParamInput_EarlystopThreshold_openGaussHNSW,
     CaseConfigParamInput_NPUDeviceMask_openGaussGV,
     CaseConfigParamInput_NPUDeviceMaxMem_openGaussGV,

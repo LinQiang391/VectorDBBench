@@ -12,7 +12,7 @@ from pgvector.psycopg import register_vector
 from psycopg import Connection, Cursor, sql
 
 from ..api import IndexType, VectorDB
-from .config import openGaussConfigDict, openGaussIndexConfig
+from .config import openGaussConfigDict, openGaussDiskANNConfig, openGaussIndexConfig
 
 log = logging.getLogger(__name__)
 
@@ -39,6 +39,8 @@ class openGauss(VectorDB):
         self.case_config = db_case_config
         self.table_name = collection_name
         self.dim = dim
+        if isinstance(db_case_config, openGaussDiskANNConfig):
+            db_case_config.validate_dimensions(dim)
 
         self._index_name = "opengauss_index"
         self._primary_field = "id"
@@ -97,8 +99,40 @@ class openGauss(VectorDB):
             (self._index_name, self.table_name),
         )
         row = self.cursor.fetchone()
-        self.conn.rollback()
+        try:
+            if row and row[0] and isinstance(self.case_config, openGaussDiskANNConfig):
+                self._verify_diskann_reuse()
+        finally:
+            self.conn.rollback()
         return bool(row and row[0])
+
+    def _verify_diskann_reuse(self) -> None:
+        assert self.cursor is not None
+        self.cursor.execute(
+            """
+            SELECT a.amname, oc.opcname, c.reloptions
+            FROM pg_index i
+            JOIN pg_class c ON c.oid = i.indexrelid
+            JOIN pg_class t ON t.oid = i.indrelid
+            JOIN pg_namespace n ON n.oid = t.relnamespace
+            JOIN pg_am a ON a.oid = c.relam
+            JOIN pg_opclass oc ON oc.oid = i.indclass[0]
+            WHERE n.nspname = 'public' AND t.relname = %s AND c.relname = %s
+            """,
+            (self.table_name, self._index_name),
+        )
+        row = self.cursor.fetchone()
+        spec = self.case_config.index_param()
+        expected = {option["option_name"]: option["val"] for option in spec["index_creation_with_options"]}
+        actual = dict(option.split("=", 1) for option in (row[2] or [])) if row else {}
+        if (
+            not row
+            or row[:2] != ("diskann", spec["metric"])
+            or actual.get("enable_rabitq", "off") != "off"
+            or actual.get("enable_vector_payload_storage", "off") != "off"
+            or any(actual.get(key) != value for key, value in expected.items())
+        ):
+            raise ValueError("Existing openGauss index does not match the requested DiskANN build options; reload data")
 
     def _apply_session_options(self) -> None:
         """Apply the case's session GUCs to the current connection.
@@ -294,6 +328,8 @@ class openGauss(VectorDB):
             IndexType.HNSWRBQ.value: "hnsw",
             IndexType.IVFPQ_OG.value: "ivfflat",
             IndexType.IVFRBQ.value: "ivfflat",
+            IndexType.DISKANN.value: "diskann",
+            IndexType.DISKANNPQ.value: "diskann",
             IndexType.GV_GRAPH.value: "gv_graph",
         }.get(index_type, index_type)
 
